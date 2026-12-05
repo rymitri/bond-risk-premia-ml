@@ -73,3 +73,31 @@ def perf(ret: pd.Series, gamma: float = 5.0, turnover: pd.Series | None = None) 
     if turnover is not None:
         out["Turnover (x/yr)"] = float(turnover.mean() * 12)
     return out
+
+
+def sharpe_diff_test(a: pd.Series, b: pd.Series, block: int = 12, reps: int = 5000, seed: int = 0):
+    """Difference in annualised Sharpe ratios (a minus b) with a circular block bootstrap.
+
+    Resamples blocks of `block` months jointly from both return series, which keeps their
+    correlation and the autocorrelation within each block. Returns the point estimate, a 95%
+    percentile interval and the two-sided p-value of H0: equal Sharpe ratios.
+    """
+    x = pd.concat([a, b], axis=1).dropna().values
+    T = len(x)
+
+    def sr_diff(m):
+        mu, sd = m.mean(0), m.std(0, ddof=1)
+        return float(np.sqrt(12) * (mu[0] / sd[0] - mu[1] / sd[1]))
+
+    est = sr_diff(x)
+    rng = np.random.default_rng(seed)
+    nb = int(np.ceil(T / block))
+    draws = np.empty(reps)
+    for k in range(reps):
+        starts = rng.integers(0, T, nb)
+        idx = (starts[:, None] + np.arange(block)[None, :]).ravel()[:T] % T
+        draws[k] = sr_diff(x[idx])
+    lo, hi = np.percentile(draws, [2.5, 97.5])
+    centred = draws - draws.mean()
+    pval = float(np.mean(np.abs(centred) >= abs(est)))
+    return est, float(lo), float(hi), pval

@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 
 from . import data
-from .evaluation import clark_west, perf, r2_oos, stars, strategy
+from .evaluation import clark_west, perf, r2_oos, sharpe_diff_test, stars, strategy
 from .features import MATURITIES
 from .models import FWD, specs
 
@@ -130,6 +130,34 @@ def build(quick: bool = False):
                          "CER gain vs EH, 10bp (%)": p10["CER (%)"] - ce_eh[10]})
     t4 = pd.DataFrame(rows).round(2)
     t4.to_csv(TAB / f"{tag}table4_economic_value.csv", index=False)
+
+
+    # ---- Table 8: sensitivity of the economic results (10-year bond) + Sharpe-difference tests
+    r10 = rmon["r10"].loc[:end]
+    rows = []
+    for g in (3, 5, 10):
+        for c in (0, 2, 10):
+            ce_eh = perf(strategy(fc["EH"]["rx10"], r10, gamma=g, cost_bp=c)["net"], gamma=g)["CER (%)"]
+            row = {"Risk aversion": g, "Cost (bp)": c,
+                   "Buy & hold": perf(r10.loc[start:end], gamma=g)["CER (%)"] - ce_eh}
+            for m in ["CP", "ENet-M", "ET-M", "NN-M", "Combo"]:
+                if m in fc:
+                    row[m] = perf(strategy(fc[m]["rx10"], r10, gamma=g, cost_bp=c)["net"], gamma=g)["CER (%)"] - ce_eh
+            rows.append(row)
+    pd.DataFrame(rows).round(2).to_csv(TAB / f"{tag}table8_sensitivity.csv", index=False)
+
+    base = strategy(fc["EH"]["rx10"], r10, cost_bp=2)["net"]
+    bh = r10.loc[base.index]
+    rows = []
+    for m in ["CP", "ENet-M", "ET-M", "NN-M", "Combo"]:
+        if m not in fc:
+            continue
+        s = strategy(fc[m]["rx10"], r10, cost_bp=2)["net"].reindex(base.index)
+        for lab, ref in [("vs EH", base), ("vs Buy & hold", bh)]:
+            d, lo, hi, pv = sharpe_diff_test(s, ref)
+            rows.append({"Model": m, "Comparison": lab, "Sharpe difference": d, "95% CI low": lo,
+                         "95% CI high": hi, "p-value": pv})
+    pd.DataFrame(rows).round(3).to_csv(TAB / f"{tag}table9_sharpe_tests.csv", index=False)
 
     # ---- Table 5: real-time vs revised macro data (same origins)
     rt = _load(f"{tag}rt_")
