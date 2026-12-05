@@ -36,7 +36,7 @@ Full tables: `results/tables/`. Figures: `results/figures/`.
 ## Reproduce everything
 
 ```bash
-git clone https://github.com/<your-username>/bond-risk-premia-ml.git
+git clone https://github.com/rymitri/bond-risk-premia-ml.git
 cd bond-risk-premia-ml
 pip install -r requirements.txt
 python run_all.py            # ~15 min on 2 CPU cores; rebuilds every table and figure
