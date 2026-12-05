@@ -1,0 +1,5 @@
+,Correct (train on realised returns only),Leaky (train on returns not yet realised),Spurious gain
+CP,-64.7,-43.4,21.3
+ENet-M,-8.5,11.1,19.6
+ET-M,-2.2,5.7,7.9
+NN-M,-31.0,-9.4,21.6

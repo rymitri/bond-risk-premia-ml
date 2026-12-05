@@ -1,0 +1,22 @@
+EH (historical mean)                   revised        2s
+CP (OLS, 5 forwards)                   revised        1s
+PCR (3 PCs of forwards)                revised        1s
+PLS (forwards)                         revised        1s
+Elastic net (forwards)                 revised        9s
+Extreme trees (forwards)               revised       17s
+Neural net (forwards)                  revised      135s
+PCR (3 yield PCs + 8 macro PCs)        revised        2s
+Elastic net (forwards + macro)         revised       11s
+Extreme trees (forwards + macro)       revised       26s
+Neural net (forwards + macro)          revised      203s
+EH (historical mean)                   real-time      2s
+PCR (3 yield PCs + 8 macro PCs)        real-time      2s
+Elastic net (forwards + macro)         real-time      9s
+Extreme trees (forwards + macro)       real-time     23s
+Neural net (forwards + macro)          real-time    168s
+EH (historical mean)                   leak test      1s
+CP (OLS, 5 forwards)                   leak test      1s
+Elastic net (forwards + macro)         leak test     11s
+Extreme trees (forwards + macro)       leak test     29s
+Neural net (forwards + macro)          leak test    224s
+done in 15.0 min
