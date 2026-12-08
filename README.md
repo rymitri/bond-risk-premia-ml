@@ -35,36 +35,44 @@ Full tables: `results/tables/`. Figures: `results/figures/`.
 
 ## Reproduce everything
 
+**Google Colab (recommended):** open
+[notebooks/reproduce.ipynb in Colab](https://colab.research.google.com/github/rymitri/bond-risk-premia-ml/blob/main/notebooks/reproduce.ipynb)
+and choose *Runtime → Restart session and run all*. The notebook installs the pinned package versions,
+deletes every stored result, re-runs the whole pipeline from scratch (about 15-30 minutes on the free CPU)
+and then runs `check_results.py`, which compares every new table with the manuscript's.
+
+**Locally:**
+
 ```bash
 git clone https://github.com/rymitri/bond-risk-premia-ml.git
 cd bond-risk-premia-ml
-pip install -r requirements.txt
-python run_all.py            # ~15 min on 2 CPU cores; rebuilds every table and figure
+pip install -r requirements.txt          # exact versions used for the manuscript
+rm -rf results/forecasts results/tables results/figures data/processed   # start from zero
+python run_all.py                        # ~15 min on 2 CPU cores; rebuilds every table and figure
+python check_results.py                  # MATCH/DIFF for each table vs results/expected/
 ```
 
-Google Colab: open a new notebook and run `notebooks/reproduce.ipynb`, or paste the three commands above
-with a leading `!`.
-
-Forecasts are cached in `results/forecasts/`. Delete that folder to re-estimate all models from scratch.
 `python run_all.py --quick` runs a 2-minute smoke test (2015 onward, small ensembles).
 
-**Verified:** a fresh clone run from scratch (14.7 min, 2 cores) reproduced every table exactly, except
-for three PCR-M cells that moved by 0.1 percentage points (floating-point noise in the PCA step).
+**Verified:** a fresh clone with no stored results and **no internet access** re-ran everything (12.6 min, 2 CPU cores) and
+`check_results.py` reported every table as matching the manuscript. Numbers may differ in the last digit
+on other machines (floating-point arithmetic); the checker allows 0.15 percentage points for that.
 
-## Data (all public, downloaded automatically)
+## Data: all included, no download needed
 
-| Data | Source | Use |
+Every input is frozen in `data/snapshot/`, so the code runs offline and always gives the manuscript's
+numbers. The original public sources, for checking or refreshing:
+
+| File in `data/snapshot/` | Content | Original source |
 |---|---|---|
-| Nominal zero-coupon Treasury curve (Gürkaynak, Sack and Wright, 2007) | Federal Reserve Board, `feds200628.csv` | yields, forward rates, excess returns |
-| FRED-MD, vintage 2026-11 (McCracken and Ng, 2016) | Federal Reserve Bank of St. Louis | 126 macro series ("revised" data) |
-| FRED-MD historical vintages 1999-08 to 2025-12 | Federal Reserve Bank of St. Louis | real-time experiment |
-| FRED-MD appendix | Federal Reserve Bank of St. Louis | series-to-group mapping (8 groups) |
+| `gsw_monthly.csv` | Month-end nominal zero-coupon curve parameters (Gürkaynak, Sack and Wright, 2007), 1961-2026:11 | Federal Reserve Board, https://www.federalreserve.gov/data/yield-curve-tables/feds200628.csv |
+| `fredmd_2026-11.csv` | FRED-MD vintage 2026-11 (McCracken and Ng, 2016): 126 macro series, "revised" data | https://www.stlouisfed.org/research/economists/mccracken/fred-databases |
+| `fredmd_vintage_changes.csv.gz`, `fredmd_vintage_layout.csv.gz` | All 317 historical FRED-MD vintages, 1999-08 to 2025-12, stored compactly (only values that changed from one vintage to the next, kept as the original text, so each vintage is rebuilt exactly) | Same page: "historical_fred-md.zip" and "historical-vintages-of-fred-md-2015-01-to-2025-12.zip" |
+| `fred-md_appendix.zip` | Series-to-group mapping (8 groups) | Same page: "FRED-MD appendix" |
 
-For exact reproducibility, the two small inputs that the Fed revises or extends over time are frozen in
-`data/snapshot/` (month-end GSW curve through 2026-11 and FRED-MD vintage 2026-11). The historical
-vintage archives are fixed and are downloaded on first run. To use the newest data instead, call
-`data.load_gsw_monthly(refresh=True)` and `data.load_fredmd_current(refresh=True)`. Numbers will then
-differ slightly from the manuscript.
+If the snapshot files are removed, `src/data.py` downloads the originals from these URLs automatically.
+To use the newest data instead of the frozen copies, call `data.load_gsw_monthly(refresh=True)` and
+`data.load_fredmd_current(refresh=True)`; numbers will then differ slightly from the manuscript.
 
 ## Design choices that prevent leakage (see `src/backtest.py`)
 

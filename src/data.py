@@ -159,8 +159,49 @@ def load_fredmd_current(refresh: bool = False) -> tuple[pd.DataFrame, pd.DataFra
     raise RuntimeError("No FRED-MD monthly file found")
 
 
+def _vintages_from_snapshot() -> dict[pd.Period, bytes]:
+    """Rebuild every vintage from the frozen change-only snapshot in data/snapshot/.
+
+    fredmd_vintage_changes.csv.gz holds, for each vintage, only the (date, series) values that differ
+    from the previous vintage; fredmd_vintage_layout.csv.gz holds each vintage's columns, transformation
+    codes and date range. The rebuilt files parse to exactly the same numbers as the originals.
+    """
+    # values are kept as the exact text of the original files, so the rebuild is byte-for-byte faithful
+    ch = pd.read_csv(SNAP / "fredmd_vintage_changes.csv.gz", dtype=str, keep_default_na=False)
+    lay = pd.read_csv(SNAP / "fredmd_vintage_layout.csv.gz", dtype=str, keep_default_na=False)
+    cur: dict[tuple[str, str], str] = {}
+    out: dict[pd.Period, bytes] = {}
+    groups = dict(tuple(ch.groupby("vintage", sort=True)))
+    for v, L in lay.groupby("vintage", sort=True):
+        if v in groups:
+            g = groups[v]
+            cur.update(zip(zip(g["date"], g["series"]), g["value"]))
+        pos = L.astype({"pos": int})
+        cols = pos[pos["pos"] >= 0].sort_values("pos")
+        first = pos.loc[pos["pos"] == -1, "code"].iloc[0]
+        last = pos.loc[pos["pos"] == -2, "code"].iloc[0]
+        dates = pd.period_range(first, last, freq="M")
+        names = list(cols["series"])
+        q = lambda x: f'"{x}"' if "," in x else x
+        lines = ["sasdate," + ",".join(q(n) for n in names), "Transform:," + ",".join(q(x) for x in cols["code"])]
+        for d in dates:
+            ds = str(d)
+            vals = []
+            for c in names:
+                vals.append(cur.get((ds, c), ""))
+            lines.append(f"{d.month}/1/{d.year}," + ",".join(f'"{x}"' if "," in x else x for x in vals))
+        out[pd.Period(v, "M")] = ("\n".join(lines) + "\n").encode()
+    return out
+
+
 def fredmd_vintages() -> dict[pd.Period, bytes]:
-    """All historical FRED-MD vintages as raw csv bytes, keyed by vintage month (1999-08 onwards)."""
+    """All historical FRED-MD vintages as raw csv bytes, keyed by vintage month (1999-08 onwards).
+
+    Uses the frozen snapshot in data/snapshot/ when present (the default in this repository), so the
+    real-time experiment needs no download; otherwise downloads the two archives from the St. Louis Fed.
+    """
+    if (SNAP / "fredmd_vintage_changes.csv.gz").exists():
+        return _vintages_from_snapshot()
     out: dict[pd.Period, bytes] = {}
     for key in ("fredmd_vint_1999_2014", "fredmd_vint_2015_2025"):
         z = zipfile.ZipFile(download(key))
@@ -175,7 +216,8 @@ def fredmd_groups() -> pd.Series:
     """Map FRED-MD mnemonic -> McCracken-Ng group name (8 groups)."""
     names = {1: "Output & income", 2: "Labor market", 3: "Housing", 4: "Orders & inventories",
              5: "Money & credit", 6: "Rates & FX", 7: "Prices", 8: "Stock market"}
-    z = zipfile.ZipFile(download("fredmd_appendix", "fred-md_appendix.zip"))
+    snap = SNAP / "fred-md_appendix.zip"
+    z = zipfile.ZipFile(snap if snap.exists() else download("fredmd_appendix", "fred-md_appendix.zip"))
     csv = next(n for n in z.namelist() if n.endswith("updated_appendix.csv"))
     app = pd.read_csv(io.BytesIO(z.read(csv)), encoding="latin-1")
     app.columns = [c.lower() for c in app.columns]
