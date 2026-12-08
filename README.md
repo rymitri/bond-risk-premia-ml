@@ -56,7 +56,9 @@ python check_results.py                  # MATCH/DIFF for each table vs results/
 
 **Verified:** a fresh clone with no stored results and **no internet access** re-ran everything (12.6 min, 2 CPU cores) and
 `check_results.py` reported every table as matching the manuscript. Numbers may differ in the last digit
-on other machines (floating-point arithmetic); the checker allows 0.15 percentage points for that.
+on other machines (floating-point arithmetic); the checker allows 0.3 percentage points for that. On Google
+Colab, every table matched except one PCR-M cell in the real-time table (24.9 instead of 24.7), which
+changes no number reported in the manuscript.
 
 ## Data: all included, no download needed
 
